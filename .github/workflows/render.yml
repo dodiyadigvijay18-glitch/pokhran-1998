@@ -16,7 +16,7 @@ jobs:
       - name: Install npm packages
         run: npm install && npx remotion browser ensure
       - name: Render 720p MP4
-        run: npx remotion render src/index.ts Film out/film.mp4 --gl=swangle --scale=0.6667 --concurrency=2
+        run: npx remotion render src/index.ts Film out/film.mp4 --gl=swangle --scale=0.6667 --concurrency=1 --timeout=300000 --frames=0-149
       - uses: actions/upload-artifact@v4
         with:
           name: pokhran-1998-video
