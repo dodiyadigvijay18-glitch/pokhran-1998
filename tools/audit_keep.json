@@ -1,0 +1,107 @@
+[
+{
+"id": "shah_1",
+"with": "chintz",
+"why": "he is sitting in the chair: his robe sinks about a centimetre into the seat cushion",
+"from": 82
+},
+{
+"id": "clive_1",
+"with": "shah_1",
+"why": "Clive's palm is under the emperor, lifting him",
+"from": 57,
+"to": 80
+},
+{
+"id": "clive_1",
+"with": "linen",
+"why": "he steps over the loose rope lying on the ground (two frames at most)",
+"from": 92,
+"to": 106
+},
+{
+"id": "clive_1",
+"with": "carpet",
+"why": "one frame: his shoe crosses the turned-up carpet corner"
+},
+{
+"id": "man0_3",
+"with": "charter",
+"why": "he is holding the end of it"
+},
+{
+"id": "man0_3",
+"with": "paper roll",
+"why": "he is holding the end of it"
+},
+{
+"id": "emp0_5",
+"with": "Contact shadow",
+"why": "he sits on the platform"
+},
+{
+"id": "emp1_5",
+"with": "Contact shadow",
+"why": "he sits on the platform"
+},
+{
+"id": "emp2_5",
+"with": "Contact shadow",
+"why": "he sits on the platform"
+},
+{
+"id": "emp3_5",
+"with": "Contact shadow",
+"why": "he sits on the platform"
+},
+{
+"id": "emp4_5",
+"with": "Contact shadow",
+"why": "he sits on the platform"
+},
+{
+"id": "nawab_7",
+"with": "fly",
+"why": "he has them by the collar as he throws"
+},
+{
+"id": "fly",
+"with": "<bank",
+"why": "they land in the boat"
+},
+{
+"id": "jafar_10",
+"with": "spy_10",
+"why": "the note passes from hand to hand"
+},
+{
+"id": "clive_13",
+"with": "Bright mohur",
+"why": "he holds the crown"
+},
+{
+"id": "clive_13",
+"with": "ledger",
+"why": "he holds the ledger"
+},
+{
+"id": "clive_15",
+"with": "the grant",
+"why": "he holds the paper"
+},
+{
+"id": "weaver_17",
+"with": "clerk_17",
+"why": "the coin bag passes from hand to hand"
+},
+{
+"id": "shah_15",
+"with": "chintz",
+"why": "he is sitting in the chair"
+},
+{
+"id": "shah_18",
+"with": "tent",
+"why": "he is sitting in the chair"
+}
+]

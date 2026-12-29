@@ -1,0 +1,19 @@
+{
+  "name": "story-film",
+  "private": true,
+  "type": "module",
+  "scripts": { "studio": "remotion studio", "check": "node tools/check.mjs", "still": "node tools/stills.mjs", "strip": "node tools/strip.mjs" },
+  "dependencies": {
+    "remotion": "4.0.541",
+    "@remotion/bundler": "4.0.541",
+    "@remotion/cli": "4.0.541",
+    "@remotion/google-fonts": "4.0.541",
+    "@remotion/renderer": "4.0.541",
+    "@remotion/three": "4.0.541",
+    "@react-three/fiber": "9.3.0",
+    "three": "0.180.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": { "@types/react": "19.1.12", "@types/three": "0.180.0", "esbuild": "0.25.0", "tsx": "^4.0.0", "typescript": "5.9.2" }
+}

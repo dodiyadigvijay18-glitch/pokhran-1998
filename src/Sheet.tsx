@@ -1,0 +1,14 @@
+// the cast on paper: ENTRY for review only. npx remotion still src/Sheet.tsx Cast out/cast.jpg
+import React, { useEffect, useRef, useState } from 'react';
+import { AbsoluteFill, Composition, registerRoot } from 'remotion';
+import { drawChar, setLook, CharSpec } from './draw';
+import { FACE } from './faces';
+import { CLIVE, SHAH, VIZIER, PAGE, OFFICER, SEPOYS, CLIVE57, QUEEN, MERCHANT, PARTNER, THIRD, RIVAL, EMPERORS, NAWAB, JAFAR_S, SPY, WEAVER_S, CLERK_S, LADY, PAYERS } from './chars';
+const Cell: React.FC<{ s: CharSpec }> = ({ s }) => { const ref = useRef<HTMLCanvasElement>(null); useEffect(() => { const g = ref.current!.getContext('2d')!; setLook('inked', false); g.save(); g.scale(1.5, 1.5); g.translate(96, 160); drawChar(g, s); g.restore(); }, []); return <canvas ref={ref} width={672} height={900} style={{ width: 320, height: 428 }} />; };
+const L: CharSpec[] = [
+  { ...CLIVE, ...FACE.smugUp } as CharSpec, { ...CLIVE, ...FACE.squeeze, reachL: [60, 20], reachR: [200, 20], poseL: 'grip', poseR: 'grip' } as CharSpec, { ...SHAH, ...FACE.calm } as CharSpec, { ...SHAH, ...FACE.calm, seated: 1 } as CharSpec, { ...SHAH, ...FACE.panic, seated: 1, plume: -0.8, reachL: [30, 190], reachR: [226, 190], poseL: 'spread', poseR: 'spread' } as CharSpec,
+  { ...VIZIER, ...FACE.oh } as CharSpec, { ...PAGE, ...FACE.calm } as CharSpec, { ...OFFICER, ...FACE.calm } as CharSpec, { ...SEPOYS[0], ...FACE.calm } as CharSpec, { ...SEPOYS[2], ...FACE.calm } as CharSpec];
+const Cast = () => <AbsoluteFill style={{ background: '#C9A27A', flexDirection: 'row', flexWrap: 'wrap' }}>{L.map((s, i) => <Cell key={i} s={s} />)}</AbsoluteFill>;
+const L2: CharSpec[] = [{ ...QUEEN, ...FACE.smugUp } as CharSpec, { ...MERCHANT, ...FACE.hope } as CharSpec, { ...PARTNER, ...FACE.calm } as CharSpec, { ...THIRD, ...FACE.smugUp } as CharSpec, { ...RIVAL[0], ...FACE.oh } as CharSpec, { ...RIVAL[1], ...FACE.fury } as CharSpec, { ...RIVAL[2], ...FACE.dread } as CharSpec, ...EMPERORS.map((e) => ({ ...e, ...FACE.calm, seated: 1 }) as CharSpec), { ...NAWAB, ...FACE.simmer } as CharSpec, { ...NAWAB, ...FACE.fury } as CharSpec, { ...JAFAR_S, ...FACE.calm } as CharSpec, { ...SPY, ...FACE.hush } as CharSpec, { ...WEAVER_S, ...FACE.doubt } as CharSpec, { ...CLERK_S, ...FACE.smugUp } as CharSpec, { ...LADY, ...FACE.calm } as CharSpec, { ...CLIVE57, ...FACE.uneasy } as CharSpec, { ...SHAH, ...FACE.dread, seated: 1, bandage: true } as CharSpec];
+const Cast2 = () => <AbsoluteFill style={{ background: '#C9A27A', flexDirection: 'row', flexWrap: 'wrap' }}>{L2.map((s, i) => <Cell key={i} s={s} />)}</AbsoluteFill>;
+registerRoot(() => <><Composition id="Cast2" component={Cast2} durationInFrames={1} fps={30} width={2240} height={1536} /><Composition id="Cast" component={Cast} durationInFrames={1} fps={30} width={2240} height={1152} /></>);
