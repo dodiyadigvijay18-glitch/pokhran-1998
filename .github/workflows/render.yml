@@ -12,11 +12,11 @@ jobs:
         with:
           node-version: 22
       - name: Install system deps
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libgl1 libegl1 libgles2
       - name: Install npm packages
-        run: npm install
+        run: npm install && npx remotion browser ensure
       - name: Render 720p MP4
-        run: npx remotion render src/index.ts Film out/film.mp4 --gl=swiftshader --scale=0.6667 --concurrency=4
+        run: npx remotion render src/index.ts Film out/film.mp4 --gl=swangle --scale=0.6667 --concurrency=2
       - uses: actions/upload-artifact@v4
         with:
           name: pokhran-1998-video
