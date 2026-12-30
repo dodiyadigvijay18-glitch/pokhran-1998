@@ -125,7 +125,7 @@ const Satellite: React.FC<{ t: number; pos?: [number, number, number] }> = ({ t,
       <mesh position={[0, -3.2, 0]} rotation={[0, 0, 0]}>
         <coneGeometry args={[1.8, 5.5, 16, 1, true]} />
         <meshBasicMaterial color="#38F9A5" transparent opacity={0.14}
-cd ~/pokhran-1998 && cat << 'EOF' > src/set_Pokhran.tsx
+cd /pokhran-1998 && cat << 'EOF' > src/set_Pokhran.tsx
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 
