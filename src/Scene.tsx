@@ -61,9 +61,9 @@ export const Scene: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   return <>
     <Rig t={t} /><fog attach="fog" args={m.fog} /><hemisphereLight args={m.hemi} /><primitive object={sunT} position={m.sc} />
     {[0, 1, 2].map((i) => { const l = m.lamps?.[i]; return <pointLight key={i} position={l?.pos ?? [0, -50, 0]} color={l?.col ?? '#000'} intensity={l?.i ?? 0} distance={l?.dist ?? 1} decay={2} />; })}
-    <directionalLight target={sunT} position={[m.sc[0] + m.sun[0] * far, m.sc[1] + m.sun[1] * far, m.sc[2] + m.sun[2] * far]} intensity={m.i} color={m.col} castShadow shadow-mapSize-width={4096} shadow-mapSize-height={4096} shadow-normalBias={0.02} shadow-bias={-0.0004} shadow-radius={2.5} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={11} shadow-camera-bottom={-9} shadow-camera-near={10} shadow-camera-far={90} />
+    <directionalLight target={sunT} position={[m.sc[0] + m.sun[0] * far, m.sc[1] + m.sun[1] * far, m.sc[2] + m.sun[2] * far]} intensity={m.i} color={m.col} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-normalBias={0.02} shadow-bias={-0.0004} shadow-radius={2.5} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={11} shadow-camera-bottom={-9} shadow-camera-near={10} shadow-camera-far={90} />
     <World t={t} /><Story t={t} />
     {actors.map((a) => <Card key={a.id} a={a} cam={c.p} />)}
-    {AUDIT_ON ? <AuditPass frame={frame} /> : <LightPost fd={c.fd} ap={c.ap} bloom={m.bloom} probe={m.probe} pkey={m.key} floors={m.floors} blur={{ prev: { p: pv.p, l: pv.l, f: pv.f, r: pv.r }, dt: F, movers }} />}
+    {AUDIT_ON ? <AuditPass frame={frame} /> : null}
   </>;
 };
