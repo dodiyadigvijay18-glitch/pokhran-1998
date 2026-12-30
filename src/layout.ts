@@ -45,7 +45,7 @@ export const DUR = { plat: { x: [0.9, 3.4], z: [-1.9, 0.5], y: 0.8 }, canopy: { 
 export const DUR_MEN: V3[] = [[-0.36, 0, 0.15], [-1.15, 0, -0.35]];
 export const BOWS = [snap(W.bowed), snap(W.emperors), snap(W.begging), snap(W.spot)];                              // four bows: each time they come up there is a new emperor and a later year
 export const reign = (t: number) => BOWS.filter((b) => t >= b + 0.16).length;                                   // 0..4
-export const YEARS = ['1615', '1634', '1658', '1690', '1717'];                                                  // written on the small board on the platform's front
+export const YEARS = ['1995', '1996', '1997', 'MAY 98', '1998'];                                                  // written on the small board on the platform's front
 
 // ================= BANK: the Company's ground on the Hooghly. Shots "bank", "nawab" and "cloth" =================
 // Flat bank: x -3.6..12, z -14..9. The river is everything with x < -3.6 (water at y -0.45) and also runs behind, z < -16. The building site is centred on (1.2, 0, -5).

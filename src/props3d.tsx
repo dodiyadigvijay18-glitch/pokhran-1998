@@ -405,7 +405,7 @@ export const boardPos:V3[]=[[0,2.31,2.62],[-2.06,2.78,-.10]];
 export function board(b:Build,side:boolean) {
   const w=side?3.2:2.5,h=side?1:.85,wood=teak();
   b.box([0,0,-.04],[w+.065,h+.065,.08],wood);
-  b.geo(new THREE.PlaneGeometry(w,h),signMat('Bengal revenue', [['TAXES',178],['BENGAL · BIHAR · ORISSA',42]],'#153f38','#fff0c9',1024,320),[0,0,.004]);
+  b.geo(new THREE.PlaneGeometry(w,h),signMat('Bengal revenue', [['SHAKTI',178],['11 MAY 1998 · 3:45 PM',42]],'#153f38','#fff0c9',1024,320),[0,0,.004]);
   for(const s of signs){const x=s*(w/2-.13);
     tube(b,[[x,h*.39,.02],[x+s*.034,h*.58,-.015],[x*.96,h*.78,-.18],[x*.94,h*.65,-.30]],.021,ropeMat());
     for(const y of signs)b.ball([x,y*(h/2-.06),.013],[.021,.021,.011],gilt(),8);}
