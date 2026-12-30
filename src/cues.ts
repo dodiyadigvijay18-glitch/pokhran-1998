@@ -9,7 +9,7 @@ export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), l
 export const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const WD = words as { w: string; s: number; e: number }[], s = (i: number) => WD[i].s, e = (i: number) => WD[i].e;
 const snap = (t: number) => Math.round(t * FPS) / FPS, smooth = (x: number) => { const u = clamp(x); return u * u * (3 - 2 * u); };
-export const DURATION = CUT.end;
+export const DURATION = 86.6;
 // the tent's own clock: the hook runs in real time; the later tent scenes are the same afternoon, held at the moment after the emperor has sat down
 export const tentT = (t: number) => (t < CUT.shop ? t : 3.3);
 

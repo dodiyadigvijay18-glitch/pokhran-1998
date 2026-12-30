@@ -158,6 +158,7 @@ type CharOpts = {
   mustache?: boolean;
   stars?: boolean;
   wave?: boolean;
+  lookUp?: boolean;
 };
 
 function makeCharTexture(o: CharOpts): THREE.CanvasTexture {
@@ -269,8 +270,9 @@ function makeCharTexture(o: CharOpts): THREE.CanvasTexture {
     g.beginPath(); g.arc(216, 206, 9, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(296, 206, 9, 0, Math.PI * 2); g.fill();
   } else {
-    g.beginPath(); g.ellipse(216, 206, er, er * 1.15, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(296, 206, er, er * 1.15, 0, 0, Math.PI * 2); g.fill();
+    const ey = o.lookUp ? 182 : 206;
+    g.beginPath(); g.ellipse(216, ey, er, er * 1.15, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(296, ey, er, er * 1.15, 0, 0, Math.PI * 2); g.fill();
   }
 
   // Expressive eyebrows
@@ -357,7 +359,7 @@ const DemoChar: React.FC<{
   t: number;
   opts: CharOpts;
 }> = ({ pos, scale = 1, t, opts }) => {
-  const tex = useMemo(() => makeCharTexture(opts), [opts.suit, opts.trim, opts.hat, opts.mood, opts.headset, opts.mustache, opts.stars, opts.wave]);
+  const tex = useMemo(() => makeCharTexture(opts), [opts.suit, opts.trim, opts.hat, opts.mood, opts.headset, opts.mustache, opts.stars, opts.wave, opts.lookUp]);
   const bob = Math.sin(t * (opts.mood === 'panic' || opts.mood === 'smug' ? 7 : 2.8)) * (opts.mood === 'panic' ? 0.06 : 0.03);
   const tilt = opts.mood === 'panic' ? Math.sin(t * 10) * 0.05 : opts.mood === 'smug' ? Math.sin(t * 3.5) * 0.035 : 0;
   return (
@@ -444,6 +446,8 @@ export const PokhranScene: React.FC<{ t: number; frame?: number }> = ({ t, frame
             <meshStandardMaterial map={sandDayTex} color={i === 1 ? '#e2b16e' : '#c99453'} roughness={0.92} />
           </mesh>
         ))}
+        <DemoChar pos={[-1.35, -2.55, 1.45]} scale={0.78} t={t} opts={{ suit: '#4d613c', trim: '#2e3b23', hat: '#3a492e', mood: 'calm', lookUp: true }} />
+        <DemoChar pos={[1.25, -2.55, 1.55]} scale={0.74} t={t} opts={{ suit: '#455936', trim: '#2a3720', hat: '#324127', mustache: true, stars: true, mood: 'calm', lookUp: true }} />
         {/* Pulsing Pokhran radar reticle */}
         <mesh position={[satX * 0.55 + scanSwing * 1.4, -2.05, -0.5]} rotation={[-Math.PI / 2, 0, 0]} scale={[ringScale, ringScale, 1]}>
           <ringGeometry args={[0.65, 0.78, 32]} />
