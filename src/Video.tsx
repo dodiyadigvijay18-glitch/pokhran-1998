@@ -69,7 +69,7 @@ export const Video: React.FC = () => {
     <AbsoluteFill style={{ backgroundColor: '#10141c' }}>
       {ready && (
         <ThreeCanvas width={1080} height={1920} dpr={1} gl={{ antialias: false, preserveDrawingBuffer: true }} camera={{ fov: 40, position: [0, 2, 6] }} shadows>
-          <PokhranScene t={t} />
+          <PokhranScene t={t} frame={frame} />
         </ThreeCanvas>
       )}
       {/* the grade, glow, depth of field and motion blur are in LightPost (Scene.tsx). Add nothing on top here */}
