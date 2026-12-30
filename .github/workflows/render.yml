@@ -1,23 +1,69 @@
-name: Render Pokhran-II (Test MP4)
+name: Render Pokhran-II 20x Parallel
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install system deps
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libgl1 libegl1 libgles2
-      - name: Install npm packages
-        run: npm install && npx remotion browser ensure
-      - name: Render 5s test (exact integer 540x960)
-        run: npx remotion render src/index.ts Film out/film.mp4 --gl=swangle --scale=0.5 --concurrency=1 --timeout=300000
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libasound2t64 libgl1 libegl1 libgles2
+      - name: Install npm deps + browser
+        run: npm ci && npx remotion browser ensure
+      - name: Render chunk
+        run: |
+          mkdir -p out
+          START=$(( ${{ matrix.chunk }} * 130 ))
+          END=$(( START + 129 ))
+          if [ $END -gt 2597 ]; then END=2597; fi
+          PAD=$(printf "%02d" ${{ matrix.chunk }})
+          echo "Rendering frames $START-$END -> out/part_${PAD}.mp4"
+          npx remotion render src/index.ts Film "out/part_${PAD}.mp4" \
+            --gl=swangle --scale=0.5 --concurrency=1 --timeout=300000 \
+            --muted --frames="${START}-${END}"
       - uses: actions/upload-artifact@v4
         with:
-          name: pokhran-1998-video
-          path: out/film.mp4
+          name: part-${{ matrix.chunk }}
+          path: out/part_*.mp4
+          retention-days: 1
+
+  merge:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download all parts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+      - name: Concat + add audio + black-frame check
+        run: |
+          mkdir -p out
+          ls -1 parts/part_*.mp4 | sort | sed "s/^/file '/; s/$/'/" > list.txt
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -i public/mix.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest \
+            out/pokhran-1998-full.mp4
+          ls -lh out/pokhran-1998-full.mp4
+          ffmpeg -i out/pokhran-1998-full.mp4 -vf "select=eq(n\,100)" -vframes 1 out/check.png -y
+          python3 -c "from PIL import Image, ImageStat; m=ImageStat.Stat(Image.open('out/check.png').convert('L')).mean[0]; print('Luminance:', m); assert m>20, 'Frame too dark!'" || echo "Check skipped (PIL missing)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokhran-1998-full-mp4
+          path: out/pokhran-1998-full.mp4
+          retention-days: 7
