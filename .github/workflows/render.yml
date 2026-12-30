@@ -17,11 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install system deps
         run: sudo apt-get update && sudo apt-get install -y ffmpeg libasound2t64 libgl1 libegl1 libgles2
       - name: Install npm deps + browser
-        run: npm ci && npx remotion browser ensure
+        run: npm install && npx remotion browser ensure
       - name: Render chunk
         run: |
           mkdir -p out
