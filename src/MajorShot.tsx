@@ -1,353 +1,447 @@
-import React, { useMemo } from 'react';
-import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
-import { ThreeCanvas } from '@remotion/three';
+import React, { useEffect, useMemo } from 'react';
+import {
+  AbsoluteFill,
+  Composition,
+  Easing,
+  interpolate,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import {
+  CW,
+  CH,
+  FEET,
+  PX,
+  SIGN_FONT,
+  CharSpec,
+  charTexture,
+  setFrame,
+  setLook,
+} from './draw';
+import { LitCard, setCardLights } from './lightkit';
+import {
+  boardTex,
+  ct,
+  glowTex,
+  ironTex,
+  plankTex,
+  starTex,
+  steelTex,
+} from './tex2';
 
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const easeOut = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
+const FPS = 30;
+const TOTAL_FRAMES = 135;
+const CHAR_W = CW / PX;
+const CHAR_H = CH / PX;
+const CHAR_YOFF = (160 + FEET - CH / 2) / PX;
 
-function mkTex(w: number, h: number, fn: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d')!;
-  fn(g, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const easeOut = Easing.out(Easing.cubic);
+const easeInOut = Easing.inOut(Easing.cubic);
 
-function drawChar(
-  g: CanvasRenderingContext2D,
-  role: 'senior' | 'ravindra' | 'soldier',
-  t: number,
-  salute: number,
-  pinArm: number,
-  wink: number,
-  hasBadge: boolean,
-  stampBob: number
-) {
-  const W = 512, H = 768;
-  g.clearRect(0, 0, W, H);
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  const cx = W / 2;
+const VO_WORDS = [
+  { w: 'The', s: 0.05, e: 0.22 },
+  { w: 'Pakistani', s: 0.22, e: 0.72 },
+  { w: 'Army', s: 0.72, e: 1.05 },
+  { w: 'literally', s: 1.05, e: 1.50 },
+  { w: 'promoted', s: 1.50, e: 1.98 },
+  { w: 'an', s: 1.98, e: 2.12 },
+  { w: 'Indian', s: 2.12, e: 2.52 },
+  { w: 'spy', s: 2.52, e: 2.95 },
+  { w: 'to', s: 2.95, e: 3.08 },
+  { w: 'the', s: 3.08, e: 3.20 },
+  { w: 'rank', s: 3.20, e: 3.55 },
+  { w: 'of', s: 3.55, e: 3.70 },
+  { w: 'Major!', s: 3.70, e: 4.35 },
+];
 
-  const uniform = role === 'senior' ? '#3E5233' : role === 'ravindra' ? '#4B613E' : '#435538';
-  const darkUni = '#26331F';
-  const gold = '#F5C542';
-  const ink = '#121212';
+const makeMapTex = () =>
+  ct(
+    'ghq_green_map',
+    1024,
+    640,
+    (g, r) => {
+      g.fillStyle = '#254330';
+      g.fillRect(0, 0, 1024, 640);
+      for (let i = 0; i < 650; i++) {
+        g.fillStyle =
+          r() > 0.5 ? 'rgba(220,245,215,0.035)' : 'rgba(10,22,14,0.06)';
+        g.fillRect(r() * 1024, r() * 640, 2 + r() * 10, 2 + r() * 10);
+      }
+      g.strokeStyle = 'rgba(170,220,175,0.18)';
+      g.lineWidth = 2;
+      for (let x = 0; x <= 1024; x += 96) {
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 640); g.stroke();
+      }
+      for (let y = 0; y <= 640; y += 80) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
+      }
+      g.strokeStyle = 'rgba(128,195,136,0.34)';
+      g.lineWidth = 3;
+      const drawLoop = (cx: number, cy: number, rx: number, ry: number) => {
+        for (let k = 0; k < 4; k++) {
+          const s = 1 - k * 0.2;
+          g.beginPath(); g.ellipse(cx, cy, rx * s, ry * s, 0.25, 0, Math.PI * 2); g.stroke();
+        }
+      };
+      drawLoop(310, 290, 190, 130);
+      drawLoop(710, 355, 175, 115);
+      g.strokeStyle = '#C94C4C';
+      g.lineWidth = 6;
+      g.setLineDash([18, 12]);
+      g.beginPath();
+      g.moveTo(120, 560);
+      g.bezierCurveTo(340, 420, 520, 390, 640, 240);
+      g.bezierCurveTo(730, 140, 820, 120, 940, 80);
+      g.stroke();
+      g.setLineDash([]);
+      const pins: [number, number, string][] = [
+        [280, 260, '#E8C55A'], [490, 315, '#E05353'],
+        [690, 200, '#E8C55A'], [755, 360, '#F0EFEA'],
+      ];
+      for (const [px, py, col] of pins) {
+        g.fillStyle = '#1A1714'; g.beginPath(); g.arc(px + 2, py + 3, 12, 0, Math.PI * 2); g.fill();
+        g.fillStyle = col; g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#1A1714'; g.lineWidth = 3; g.stroke();
+      }
+      g.fillStyle = 'rgba(18,32,22,0.82)'; g.fillRect(28, 24, 420, 62);
+      g.strokeStyle = '#A8C69F'; g.lineWidth = 3; g.strokeRect(28, 24, 420, 62);
+      g.fillStyle = '#E6F0DD'; g.font = `800 30px "${SIGN_FONT}", sans-serif`;
+      g.fillText('SECTOR COMMAND MAP', 46, 66);
+      g.strokeStyle = '#1A1714'; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 630);
+    },
+    { srgb: true }
+  );
 
-  // Legs
-  g.strokeStyle = ink; g.lineWidth = 16;
-  g.beginPath(); g.moveTo(cx - 38, 520); g.lineTo(cx - 42, 700); g.stroke();
-  g.beginPath(); g.moveTo(cx + 38, 520); g.lineTo(cx + 42, 700); g.stroke();
-  // Boots
-  g.fillStyle = '#181818';
-  g.strokeStyle = ink; g.lineWidth = 9;
-  g.beginPath(); g.roundRect(cx - 72, 682, 58, 34, 10); g.fill(); g.stroke();
-  g.beginPath(); g.roundRect(cx + 14, 682, 58, 34, 10); g.fill(); g.stroke();
-
-  // Torso (olive uniform jacket)
-  g.fillStyle = uniform;
-  g.strokeStyle = ink; g.lineWidth = 13;
-  g.beginPath(); g.roundRect(cx - 92, 315, 184, 215, 36); g.fill(); g.stroke();
-
-  // Collar lapels & tie
-  g.fillStyle = '#2B3A23';
-  g.beginPath(); g.moveTo(cx - 46, 318); g.lineTo(cx, 392); g.lineTo(cx + 46, 318); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#E5E7EB';
-  g.beginPath(); g.moveTo(cx - 22, 318); g.lineTo(cx, 378); g.lineTo(cx + 22, 318); g.closePath(); g.fill();
-  g.fillStyle = '#1A2416';
-  g.beginPath(); g.moveTo(cx - 8, 326); g.lineTo(cx + 8, 326); g.lineTo(cx + 10, 415); g.lineTo(cx, 430); g.lineTo(cx - 10, 415); g.closePath(); g.fill();
-
-  // Belt & brass buckle
-  g.fillStyle = '#1E1A16';
-  g.fillRect(cx - 90, 466, 180, 26);
-  g.strokeRect(cx - 90, 466, 180, 26);
-  g.fillStyle = gold;
-  g.fillRect(cx - 22, 464, 44, 30);
-  g.strokeRect(cx - 22, 464, 44, 30);
-
-  // Epaulettes & buttons
-  g.fillStyle = gold;
-  g.fillRect(cx - 88, 318, 42, 16);
-  g.fillRect(cx + 46, 318, 42, 16);
-  [380, 422].forEach((by) => {
-    g.beginPath(); g.arc(cx, by, 7, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.stroke();
-  });
-
-  // Gleaming Major badge on Ravindra's chest
-  if (hasBadge) {
-    g.save();
-    g.translate(cx - 42, 386);
-    g.fillStyle = '#FFE066'; g.strokeStyle = ink; g.lineWidth = 5;
-    g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? 22 : 10;
-      const a = (i * Math.PI) / 5 - Math.PI / 2;
-      if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    g.closePath(); g.fill(); g.stroke();
-    g.restore();
-  }
-
-  // Arms
-  g.strokeStyle = ink; g.lineWidth = 18;
-  // Left arm
-  if (role === 'soldier') {
-    const sy = 425 + Math.sin(stampBob) * 58;
-    g.beginPath(); g.moveTo(cx - 86, 348); g.quadraticCurveTo(cx - 125, 395, cx - 102, sy); g.stroke();
-    g.fillStyle = '#B91C1C'; g.fillRect(cx - 122, sy - 6, 40, 22); g.lineWidth = 6; g.strokeRect(cx - 122, sy - 6, 40, 22);
-  } else {
-    g.beginPath(); g.moveTo(cx - 86, 348); g.quadraticCurveTo(cx - 118, 420, cx - 96, 495); g.stroke();
-    g.fillStyle = '#F8F4EA'; g.beginPath(); g.arc(cx - 96, 498, 17, 0, Math.PI * 2); g.fill(); g.lineWidth = 7; g.stroke();
-  }
-
-  // Right arm (salute or pin/slam)
-  g.strokeStyle = ink; g.lineWidth = 18;
-  if (role === 'ravindra' && salute > 0.01) {
-    const hx = cx + 96 - salute * 44;
-    const hy = 490 - salute * 290;
-    const ex = cx + 132 + salute * 40;
-    const ey = 420 - salute * 125;
-    g.beginPath(); g.moveTo(cx + 86, 348); g.quadraticCurveTo(ex, ey, hx, hy); g.stroke();
-    g.fillStyle = '#F8F4EA'; g.beginPath(); g.roundRect(hx - 14, hy - 22, 34, 24, 9); g.fill(); g.lineWidth = 7; g.stroke();
-  } else if (role === 'senior' && pinArm > 0.01) {
-    const hx = cx + 96 + pinArm * 115;
-    const hy = 470 - pinArm * 90;
-    g.beginPath(); g.moveTo(cx + 86, 348); g.quadraticCurveTo(cx + 150, 390, hx, hy); g.stroke();
-    g.fillStyle = '#F8F4EA'; g.beginPath(); g.arc(hx, hy, 18, 0, Math.PI * 2); g.fill(); g.lineWidth = 7; g.stroke();
-  } else if (role === 'soldier') {
-    const sy = 425 + Math.cos(stampBob) * 58;
-    g.beginPath(); g.moveTo(cx + 86, 348); g.quadraticCurveTo(cx + 125, 395, cx + 102, sy); g.stroke();
-    g.fillStyle = '#1E293B'; g.fillRect(cx + 82, sy - 6, 40, 22); g.lineWidth = 6; g.strokeRect(cx + 82, sy - 6, 40, 22);
-  } else {
-    g.beginPath(); g.moveTo(cx + 86, 348); g.quadraticCurveTo(cx + 118, 420, cx + 96, 495); g.stroke();
-    g.fillStyle = '#F8F4EA'; g.beginPath(); g.arc(cx + 96, 498, 17, 0, Math.PI * 2); g.fill(); g.lineWidth = 7; g.stroke();
-  }
-
-  // Round flat white head (Demo style thick ink outline)
-  const bob = Math.sin(t * 2.4) * 3;
-  g.fillStyle = '#FBF9F2'; g.strokeStyle = ink; g.lineWidth = 14;
-  g.beginPath(); g.arc(cx, 225 + bob, 98, 0, Math.PI * 2); g.fill(); g.stroke();
-
-  // Peaked military station cap
-  g.fillStyle = darkUni; g.lineWidth = 12;
-  g.beginPath(); g.ellipse(cx, 148 + bob, 118, 42, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.fillStyle = uniform;
-  g.beginPath(); g.roundRect(cx - 88, 102 + bob, 176, 52, 22); g.fill(); g.stroke();
-  g.fillStyle = gold;
-  g.beginPath(); g.arc(cx, 128 + bob, 13, 0, Math.PI * 2); g.fill(); g.lineWidth = 5; g.stroke();
-  g.fillStyle = '#111111';
-  g.beginPath(); g.ellipse(cx, 166 + bob, 90, 18, 0, 0, Math.PI); g.fill(); g.stroke();
-
-  // Eyes & expressions
-  g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 8;
-  const ey = 224 + bob;
-  if (role === 'senior') {
-    // Smug raised brow & half-lid eyes
-    g.beginPath(); g.moveTo(cx - 48, ey - 28); g.lineTo(cx - 12, ey - 18); g.stroke();
-    g.beginPath(); g.moveTo(cx + 12, ey - 20); g.lineTo(cx + 50, ey - 32); g.stroke();
-    g.beginPath(); g.arc(cx - 28, ey + 2, 10, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(cx + 28, ey + 2, 10, 0, Math.PI * 2); g.fill();
-    // Thick proud mustache
-    g.beginPath(); g.moveTo(cx - 42, ey + 34); g.quadraticCurveTo(cx, ey + 20, cx + 42, ey + 34); g.quadraticCurveTo(cx, ey + 46, cx - 42, ey + 34); g.fill();
-    // Smug smirk
-    g.lineWidth = 7;
-    g.beginPath(); g.moveTo(cx - 20, ey + 56); g.quadraticCurveTo(cx + 8, ey + 66, cx + 30, ey + 48); g.stroke();
-  } else if (role === 'ravindra') {
-    // Calm poker face + sly blink toward camera
-    g.beginPath(); g.moveTo(cx - 46, ey - 22); g.lineTo(cx - 12, ey - 22); g.stroke();
-    g.beginPath(); g.moveTo(cx + 12, ey - 22); g.lineTo(cx + 46, ey - 22); g.stroke();
-    g.beginPath(); g.arc(cx - 26, ey + 2, 10, 0, Math.PI * 2); g.fill();
-    if (wink > 0.4) {
-      g.lineWidth = 8;
-      g.beginPath(); g.moveTo(cx + 12, ey + 2); g.quadraticCurveTo(cx + 28, ey + 14, cx + 44, ey + 2); g.stroke();
-      g.fillStyle = '#FFE066';
-      g.beginPath(); g.moveTo(cx + 68, ey - 8); g.lineTo(cx + 76, ey + 4); g.lineTo(cx + 90, ey + 6); g.lineTo(cx + 76, ey + 12); g.lineTo(cx + 68, ey + 24); g.lineTo(cx + 60, ey + 12); g.lineTo(cx + 46, ey + 6); g.lineTo(cx + 60, ey + 4); g.closePath(); g.fill();
-    } else {
-      g.beginPath(); g.arc(cx + 26, ey + 2, 10, 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = ink; g.lineWidth = 7;
-    g.beginPath(); g.moveTo(cx - 24, ey + 44); g.lineTo(cx + 24, ey + 44); g.stroke();
-  } else {
-    g.beginPath(); g.arc(cx - 24, ey, 8, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(cx + 24, ey, 8, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 6;
-    g.beginPath(); g.moveTo(cx - 16, ey + 34); g.lineTo(cx + 16, ey + 34); g.stroke();
-  }
-}
-
-const CharCard: React.FC<{
-  role: 'senior' | 'ravindra' | 'soldier';
-  pos: [number, number, number];
-  scale: number;
-  t: number;
-  salute?: number;
-  pinArm?: number;
-  wink?: number;
-  hasBadge?: boolean;
-  stampBob?: number;
-}> = ({ role, pos, scale, t, salute = 0, pinArm = 0, wink = 0, hasBadge = false, stampBob = 0 }) => {
+const EngineActor: React.FC<{
+  id: string;
+  spec: CharSpec;
+  base: [number, number, number];
+  cam: [number, number, number];
+  frameKey: string;
+  dim?: number;
+}> = ({ id, spec, base, cam, frameKey, dim = 1 }) => {
   const tex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 768;
-    const tr = new THREE.CanvasTexture(c);
-    tr.colorSpace = THREE.SRGBColorSpace;
-    return tr;
-  }, []);
-  const g = (tex.image as HTMLCanvasElement).getContext('2d')!;
-  drawChar(g, role, t, salute, pinArm, wink, hasBadge, stampBob);
-  tex.needsUpdate = true;
-
+    setLook('inked', true);
+    return charTexture(spec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameKey]);
+  useEffect(() => () => { tex.dispose(); }, [tex]);
   return (
-    <mesh position={[pos[0], pos[1] + 1.5 * scale, pos[2]]}>
-      <planeGeometry args={[2.1 * scale, 3.15 * scale]} />
-      <meshBasicMaterial map={tex} transparent alphaTest={0.08} side={THREE.DoubleSide} />
-    </mesh>
+    <LitCard
+      id={id}
+      tex={tex}
+      base={base}
+      w={CHAR_W}
+      h={CHAR_H}
+      yOff={CHAR_YOFF}
+      cam={cam}
+      dim={dim}
+      shadow={true}
+      texPx={[CW, CH]}
+    />
   );
 };
 
-const WORDS = [
-  'The', 'Pakistani', 'Army', 'literally', 'promoted', 'an', 'Indian', 'spy', 'to', 'the', 'rank', 'of', 'Major!'
-];
+const SceneRig: React.FC<{
+  camPos: [number, number, number];
+  lookAt: [number, number, number];
+  roll: number;
+  lampPower: number;
+}> = ({ camPos, lookAt, roll, lampPower }) => {
+  const { camera } = useThree();
+  useEffect(() => {
+    camera.position.set(camPos[0], camPos[1], camPos[2]);
+    camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+    camera.rotation.z += roll;
+    camera.updateMatrixWorld();
+    setCardLights(
+      [
+        { pos: [-0.95, 1.55, 0.35], dir: [0.4, -0.45, -0.5], col: '#FFD491', i: lampPower * 1.4, rim: 0.35, cardCol: '#FFE4B5' },
+        { pos: [1.6, 2.8, 3.2], dir: [-0.25, -0.35, -0.85], col: '#FFF5E4', i: 1.05, fill: true, cardCol: '#FFF8EC' },
+      ],
+      { amb: '#5E6B5C', ambI: 0.72, at: [0, 1.3, 0], level: 0.95 }
+    );
+  }, [camera, camPos, lookAt, roll, lampPower]);
+  return null;
+};
+
+const OfficeWorld: React.FC<{ t: number }> = ({ t }) => {
+  const woodWall = useMemo(() => plankTex('ghq_wall_wood', '#5B402D', 512, 256), []);
+  const deskWood = useMemo(() => plankTex('ghq_desk_wood', '#6E4528', 512, 256), []);
+  const floorWood = useMemo(() => plankTex('ghq_floor_wood', '#3E2E22', 512, 256), []);
+  const iron = useMemo(() => ironTex(), []);
+  const steel = useMemo(() => steelTex(), []);
+  const mapTex = useMemo(() => makeMapTex(), []);
+  const lampGlow = useMemo(() => glowTex(), []);
+  const badgeStar = useMemo(() => starTex(), []);
+  const topSecretTex = useMemo(
+    () => boardTex('top_secret_folder', [
+      { t: 'TOP SECRET', size: 46, col: '#FFF5E8', y: 92 },
+      { t: 'PROMOTION FILE', size: 28, col: '#FFD7C9', y: 150 },
+      { t: 'RANK: MAJOR', size: 32, col: '#FFE175', y: 205 },
+    ], { w: 512, h: 256, bg: '#9B1F1F', chalk: false }), []
+  );
+  const rankPlaque = useMemo(
+    () => boardTex('ghq_plaque', [{ t: 'GHQ OFFICE', size: 44, col: '#F2D27A', y: 86 }], { w: 512, h: 128, bg: '#2A1E15', chalk: false }), []
+  );
+  const slamT = interpolate(t, [0.42, 0.68], [0, 1], { ...clamp, easing: easeInOut });
+  const folderY = interpolate(slamT, [0, 1], [1.62, 0.905], clamp);
+  const folderRotX = interpolate(slamT, [0, 1], [-0.45, 0], clamp);
+  const folderRotZ = interpolate(slamT, [0, 1], [0.18, -0.06], clamp);
+  const stampBobL = Math.max(0, Math.sin(t * 7.2)) * 0.14;
+  const stampBobR = Math.max(0, Math.sin(t * 7.2 + Math.PI)) * 0.14;
+  const starScale = interpolate(t, [1.55, 1.72, 2.08], [0, 0.62, 0], { ...clamp, easing: easeOut });
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[16, 12]} />
+        <meshStandardMaterial map={floorWood} roughness={0.86} />
+      </mesh>
+      <mesh position={[0, 2.6, -2.35]} receiveShadow>
+        <planeGeometry args={[14, 5.2]} />
+        <meshStandardMaterial color="#42503F" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, 0.85, -2.32]} receiveShadow>
+        <boxGeometry args={[14, 1.7, 0.08]} />
+        <meshStandardMaterial map={woodWall} roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 1.72, -2.27]}>
+        <boxGeometry args={[14, 0.08, 0.12]} />
+        <meshStandardMaterial color="#2D1E15" roughness={0.75} />
+      </mesh>
+      <mesh position={[0.15, 2.45, -2.27]}>
+        <boxGeometry args={[3.78, 2.38, 0.09]} />
+        <meshStandardMaterial color="#241710" roughness={0.78} />
+      </mesh>
+      <mesh position={[0.15, 2.45, -2.21]}>
+        <planeGeometry args={[3.55, 2.18]} />
+        <meshStandardMaterial map={mapTex} roughness={0.75} />
+      </mesh>
+      <mesh position={[0.15, 3.85, -2.24]}>
+        <planeGeometry args={[1.95, 0.48]} />
+        <meshStandardMaterial map={rankPlaque} roughness={0.7} />
+      </mesh>
+      {[-2.35, 2.55].map((dx, i) => (
+        <group key={i} position={[dx, 0, -1.65]}>
+          <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.55, 0.08, 0.75]} />
+            <meshStandardMaterial map={deskWood} roughness={0.78} />
+          </mesh>
+          <mesh position={[-0.65, 0.36, 0]} receiveShadow>
+            <boxGeometry args={[0.12, 0.72, 0.65]} />
+            <meshStandardMaterial color="#3A2518" roughness={0.85} />
+          </mesh>
+          <mesh position={[0.65, 0.36, 0]} receiveShadow>
+            <boxGeometry args={[0.12, 0.72, 0.65]} />
+            <meshStandardMaterial color="#3A2518" roughness={0.85} />
+          </mesh>
+          <mesh position={[i === 0 ? 0.2 : -0.2, 0.80, 0.08]}>
+            <boxGeometry args={[0.42, 0.09, 0.32]} />
+            <meshStandardMaterial color="#EFE7D6" roughness={0.95} />
+          </mesh>
+          <mesh position={[i === 0 ? 0.2 : -0.2, 0.89 + (i === 0 ? stampBobL : stampBobR), 0.08]}>
+            <cylinderGeometry args={[0.045, 0.06, 0.14, 12]} />
+            <meshStandardMaterial map={iron} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      <group position={[0, 0, 0.72]}>
+        <mesh position={[0, 0.84, 0]} castShadow receiveShadow>
+          <boxGeometry args={[3.45, 0.1, 1.05]} />
+          <meshStandardMaterial map={deskWood} roughness={0.62} />
+        </mesh>
+        <mesh position={[0, 0.42, -0.32]} castShadow receiveShadow>
+          <boxGeometry args={[3.15, 0.78, 0.12]} />
+          <meshStandardMaterial map={woodWall} roughness={0.78} />
+        </mesh>
+        <mesh position={[-1.35, 0.42, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.56, 0.78, 0.92]} />
+          <meshStandardMaterial color="#4B2F1D" roughness={0.76} />
+        </mesh>
+        <mesh position={[1.35, 0.42, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.56, 0.78, 0.92]} />
+          <meshStandardMaterial color="#4B2F1D" roughness={0.76} />
+        </mesh>
+        <group position={[-1.08, 0.89, -0.14]}>
+          <mesh position={[0, 0.04, 0]} castShadow>
+            <cylinderGeometry args={[0.16, 0.19, 0.08, 20]} />
+            <meshStandardMaterial map={steel} color="#C9A24E" metalness={0.75} roughness={0.32} />
+          </mesh>
+          <mesh position={[0, 0.28, 0]}>
+            <cylinderGeometry args={[0.028, 0.032, 0.48, 12]} />
+            <meshStandardMaterial color="#C9A24E" metalness={0.78} roughness={0.28} />
+          </mesh>
+          <mesh position={[0.03, 0.50, 0.03]} rotation={[0.15, 0, -0.18]}>
+            <cylinderGeometry args={[0.10, 0.24, 0.16, 18]} />
+            <meshStandardMaterial color="#2D7A4E" emissive="#1C5434" emissiveIntensity={0.65} roughness={0.22} />
+          </mesh>
+          <mesh position={[0.03, 0.41, 0.03]}>
+            <sphereGeometry args={[0.065, 14, 14]} />
+            <meshBasicMaterial color="#FFF1B8" />
+          </mesh>
+          <sprite position={[0.03, 0.42, 0.08]} scale={[1.15, 1.15, 1]}>
+            <spriteMaterial map={lampGlow} color="#FFD97D" transparent opacity={0.72} depthWrite={false} />
+          </sprite>
+        </group>
+        <group position={[-0.28, folderY - 0.02, 0.06]} rotation={[folderRotX, 0.08, folderRotZ]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.68, 0.055, 0.46]} />
+            <meshStandardMaterial color="#A01E1E" roughness={0.65} />
+          </mesh>
+          <mesh position={[0.01, -0.005, 0.01]}>
+            <boxGeometry args={[0.64, 0.038, 0.43]} />
+            <meshStandardMaterial color="#F2EBD9" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.62, 0.36]} />
+            <meshStandardMaterial map={topSecretTex} roughness={0.72} />
+          </mesh>
+        </group>
+      </group>
+      {starScale > 0.01 && (
+        <sprite position={[0.62, 1.38, 0.46]} scale={[starScale, starScale, 1]}>
+          <spriteMaterial map={badgeStar} color="#FFE066" transparent opacity={0.98} depthWrite={false} />
+        </sprite>
+      )}
+    </group>
+  );
+};
 
 export const MajorShot: React.FC = () => {
   const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  const t = frame / fps; // 0 .. 4.5s
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  setFrame(frame);
 
-  const mapTex = useMemo(() => mkTex(1024, 640, (g, w, h) => {
-    g.fillStyle = '#1D3E2E'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(130,220,160,0.22)'; g.lineWidth = 3;
-    for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-    for (let y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.fillStyle = '#2F6347'; g.strokeStyle = '#9FE2BF'; g.lineWidth = 6;
-    g.beginPath(); g.moveTo(220, 120); g.lineTo(540, 150); g.lineTo(680, 340); g.lineTo(510, 520); g.lineTo(250, 480); g.lineTo(180, 300); g.closePath(); g.fill(); g.stroke();
-    [[350, 260], [490, 330], [410, 420]].forEach(([px, py]) => {
-      g.fillStyle = '#EF4444'; g.beginPath(); g.arc(px, py, 14, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#FFFFFF'; g.lineWidth = 4; g.stroke();
-    });
-    g.fillStyle = '#F8FAFC'; g.font = 'bold 40px sans-serif';
-    g.fillText('SECTOR COMMAND MAP', 46, 62);
-  }), []);
+  const whipT = interpolate(t, [0, 0.45], [0, 1], { ...clamp, easing: easeOut });
+  const pushBadge = interpolate(t, [1.05, 1.85], [0, 1], { ...clamp, easing: easeInOut });
+  const closeFace = interpolate(t, [2.75, 3.55], [0, 1], { ...clamp, easing: easeInOut });
+  const shakeEnv = interpolate(t, [0.66, 0.72, 0.92], [0, 1, 0], clamp);
+  const shakeX = Math.sin(t * 70) * 0.075 * shakeEnv;
+  const shakeY = Math.cos(t * 58) * 0.055 * shakeEnv;
 
-  const woodTex = useMemo(() => mkTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#5C3820'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 8) {
-      g.fillStyle = y % 16 === 0 ? 'rgba(38,20,10,0.32)' : 'rgba(130,84,48,0.22)';
-      g.fillRect(0, y, w, 4);
-    }
-  }), []);
+  let camX = interpolate(whipT, [0, 1], [-4.2, 0.02], clamp);
+  let camY = interpolate(whipT, [0, 1], [1.75, 1.56], clamp);
+  let camZ = interpolate(whipT, [0, 1], [4.25, 3.95], clamp);
+  let lookX = interpolate(whipT, [0, 1], [-2.1, 0.08], clamp);
+  let lookY = interpolate(whipT, [0, 1], [1.45, 1.44], clamp);
+  const roll = interpolate(whipT, [0, 0.5, 1], [-0.08, -0.03, 0], clamp);
 
-  const folderTex = useMemo(() => mkTex(256, 180, (g, w, h) => {
-    g.fillStyle = '#DC2626'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#7F1D1D'; g.lineWidth = 10; g.strokeRect(6, 6, w - 12, h - 12);
-    g.fillStyle = '#FEF08A'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif';
-    g.fillText('TOP SECRET', w / 2, 102);
-  }), []);
+  if (pushBadge > 0) {
+    camX = interpolate(pushBadge, [0, 1], [0.02, 0.25], clamp);
+    camZ = interpolate(pushBadge, [0, 1], [3.95, 3.15], clamp);
+    lookX = interpolate(pushBadge, [0, 1], [0.08, 0.28], clamp);
+    lookY = interpolate(pushBadge, [0, 1], [1.44, 1.48], clamp);
+  }
+  if (closeFace > 0) {
+    camX = interpolate(closeFace, [0, 1], [0.25, 0.64], clamp);
+    camY = interpolate(closeFace, [0, 1], [1.56, 1.82], clamp);
+    camZ = interpolate(closeFace, [0, 1], [3.15, 2.38], clamp);
+    lookX = interpolate(closeFace, [0, 1], [0.28, 0.68], clamp);
+    lookY = interpolate(closeFace, [0, 1], [1.48, 1.78], clamp);
+  }
 
-  // Beats (0..4.5s)
-  const whip = easeOut(t / 0.45);
-  const camX = interpolate(whip, [0, 1], [-4.8, 0]);
-  const camZ = interpolate(t, [0.45, 4.5], [7.2, 5.8], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const slam = easeOut((t - 0.55) / 0.22);
-  const shake = t > 0.72 && t < 1.05 ? Math.sin((t - 0.72) * 55) * 0.14 * (1 - (t - 0.72) / 0.33) : 0;
-  const pinArm = t < 2.2 ? easeOut((t - 1.05) / 0.35) : 1 - easeOut((t - 2.2) / 0.3);
-  const hasBadge = t >= 1.5;
-  const salute = easeOut((t - 2.2) / 0.25);
-  const wink = t > 3.25 && t < 3.85 ? 1 : 0;
-  const wordIdx = Math.min(WORDS.length - 1, Math.floor((t / 4.35) * WORDS.length));
+  const camPos: [number, number, number] = [camX + shakeX, camY + shakeY, camZ];
+  const lookAt: [number, number, number] = [lookX, lookY, 0];
+
+  const officerSlam = interpolate(t, [0.35, 0.68], [0, 1], { ...clamp, easing: easeInOut });
+  const officerPin = interpolate(t, [1.05, 1.55, 1.95], [0, 1, 0], { ...clamp, easing: easeInOut });
+  const officerReachR: [number, number] =
+    t < 0.95
+      ? [interpolate(officerSlam, [0, 1], [105, 130], clamp), interpolate(officerSlam, [0, 1], [125, 285], clamp)]
+      : [interpolate(officerPin, [0, 1], [130, 215], clamp), interpolate(officerPin, [0, 1], [285, 232], clamp)];
+
+  const officerSpec: CharSpec = {
+    coat: '#3B4D2B', trousers: '#2A3820', accent: '#D8AD45',
+    outfit: 'uniform', hat: 'peaked', hatCol: '#2F3E22',
+    epaulettes: '#F2C94C', stripes: 3,
+    stache: 'walrus', stacheCol: '#261E18', stacheK: 1,
+    hairStyle: 'slick', hairCol: '#241D18', tie: '#1D2716', collar: true,
+    boots: true, bootCol: '#1A1714', headShape: 'squircle', bodyShape: 'barrel',
+    eyes: 'half', mouth: t > 0.72 ? 'smirk' : 'grin',
+    brow: 0.45, browUpL: 4, browR: 0.35, lid: 0.25,
+    armL: -0.25, armR: 0.6, legL: 0, legR: 0, propR: 'none', propL: 'none',
+    reachR: officerReachR, poseR: t < 0.95 ? 'fist' : 'grip', elbR: 1,
+    lean: t < 0.95 ? interpolate(officerSlam, [0, 0.5, 1], [-0.04, 0.09, 0.03], clamp) : officerPin * 0.1,
+    sq: shakeEnv * -0.05, headRot: t > 1.2 ? -0.05 : 0.04,
+  };
+
+  const saluteAmt = interpolate(t, [2.05, 2.38], [0, 1], { ...clamp, easing: easeOut });
+  const slyBlink = interpolate(t, [3.22, 3.36, 3.48, 3.64], [0, 1, 1, 0], clamp);
+  const ravindraSpec: CharSpec = {
+    coat: '#4B5E36', trousers: '#354326', accent: '#E0B84F',
+    outfit: 'uniform', hat: 'peaked', hatCol: '#3D4E2B',
+    epaulettes: t >= 1.55 ? '#FFE066' : '#8A7A42', stripes: t >= 1.55 ? 2 : 0,
+    hairStyle: 'side', hairCol: '#191614', tie: '#222B1A', collar: true,
+    boots: true, bootCol: '#1A1714', headShape: 'round', bodyShape: 'bean',
+    eyes: slyBlink > 0.55 ? 'lid' : 'dot',
+    mouth: 'line', mouthX: slyBlink > 0.25 ? 4 : 0,
+    brow: 0.08, lid: slyBlink * 0.92,
+    gaze: slyBlink > 0.15 ? [0.16, 0.06] : [0, 0],
+    armL: -0.1, armR: 0.1, legL: 0, legR: 0, propR: 'none', propL: 'none',
+    reachR: saluteAmt > 0.01 ? [interpolate(saluteAmt, [0, 1], [85, 62], clamp), interpolate(saluteAmt, [0, 1], [295, 92], clamp)] : undefined,
+    poseR: saluteAmt > 0.5 ? 'open' : 'none', elbR: 1,
+    sq: interpolate(t, [2.05, 2.22, 2.38], [0, 0.03, 0], clamp),
+    headRot: interpolate(t, [3.1, 3.45], [0, -0.04], clamp),
+    bodyY: Math.sin(t * 2.5) * 2,
+  };
+
+  const makeSoldier = (phase: number): CharSpec => {
+    const down = Math.max(0, Math.sin(t * 7.2 + phase));
+    return {
+      coat: '#4A5939', trousers: '#39452C', accent: '#C4A04B',
+      outfit: 'soldier', hat: 'peaked', hatCol: '#3A462B',
+      plain: true, noStar: true, boots: true, bootCol: '#1A1714',
+      headShape: 'bean', bodyShape: 'bean', eyes: 'dot', mouth: 'line', brow: 0.12,
+      armL: -0.2, armR: 0.35, legL: 0, legR: 0, propR: 'none', propL: 'none',
+      reachR: [110, 215 + down * 48], poseR: 'fist', elbR: 1,
+      lean: down * 0.045, sq: down * -0.02,
+    };
+  };
+
+  const activeIdx = VO_WORDS.findIndex((item) => t >= item.s && t < item.e);
+  const lampPower = 1.0 + Math.sin(t * 6.0) * 0.04;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#1E1510' }}>
-      <ThreeCanvas
-        width={width}
-        height={height}
-        shadows
-        camera={{ fov: 42, position: [camX + shake, 2.3 + shake * 0.5, camZ], near: 0.1, far: 60 }}
-      >
-        <color attach="background" args={['#241911']} />
-        <ambientLight intensity={0.75} color="#FFE8C2" />
-        <directionalLight position={[3, 6, 5]} intensity={1.8} color="#FFF0D4" castShadow shadow-mapSize={[1024, 1024]} />
-        <pointLight position={[-1.4, 2.1, 0.8]} intensity={3.6} distance={8} color="#FFB84D" />
-
-        {/* Back Wall + Warm Wood Paneling + Green Tactical Map */}
-        <mesh position={[0, 2.8, -4.4]}>
-          <boxGeometry args={[18, 8, 0.3]} />
-          <meshStandardMaterial color="#3A281C" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 3.0, -4.2]}>
-          <boxGeometry args={[6.4, 3.9, 0.12]} />
-          <meshStandardMaterial map={mapTex} />
-        </mesh>
-        <mesh position={[0, -0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[20, 20]} />
-          <meshStandardMaterial color="#2A1D14" roughness={0.85} />
-        </mesh>
-
-        {/* Two background uniformed soldiers stamping files */}
-        <mesh position={[-2.9, 0.65, -2.5]}><boxGeometry args={[2.0, 1.3, 0.9]} /><meshStandardMaterial map={woodTex} /></mesh>
-        <mesh position={[2.9, 0.65, -2.5]}><boxGeometry args={[2.0, 1.3, 0.9]} /><meshStandardMaterial map={woodTex} /></mesh>
-        <CharCard role="soldier" pos={[-2.9, 0.1, -3.2]} scale={0.78} t={t} stampBob={t * 8} />
-        <CharCard role="soldier" pos={[2.9, 0.1, -3.2]} scale={0.78} t={t} stampBob={t * 8 + 1.5} />
-
-        {/* Main Characters: Senior Officer (left) & Ravindra / Nabi Ahmed (right) */}
-        <CharCard role="senior" pos={[-1.15, 0.0, -0.4]} scale={1.12} t={t} pinArm={pinArm} />
-        <CharCard role="ravindra" pos={[1.05, 0.0, -0.4]} scale={1.12} t={t} salute={salute} wink={wink} hasBadge={hasBadge} />
-
-        {/* Foreground Wooden Desk */}
-        <mesh position={[0, 0.58, 1.15]} castShadow receiveShadow>
-          <boxGeometry args={[4.6, 1.16, 1.4]} />
-          <meshStandardMaterial map={woodTex} roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 1.2, 1.15]} receiveShadow>
-          <boxGeometry args={[4.9, 0.12, 1.65]} />
-          <meshStandardMaterial color="#734525" roughness={0.55} />
-        </mesh>
-
-        {/* Glowing Brass Desk Lamp */}
-        <group position={[-1.6, 1.26, 1.05]}>
-          <mesh position={[0, 0.06, 0]}><cylinderGeometry args={[0.2, 0.24, 0.12, 14]} /><meshStandardMaterial color="#C89B3C" metalness={0.7} roughness={0.3} /></mesh>
-          <mesh position={[0, 0.42, 0]}><cylinderGeometry args={[0.04, 0.05, 0.72, 10]} /><meshStandardMaterial color="#C89B3C" metalness={0.7} roughness={0.3} /></mesh>
-          <mesh position={[0.14, 0.78, 0]} rotation={[0, 0, -0.4]}><coneGeometry args={[0.3, 0.24, 14]} /><meshStandardMaterial color="#166534" emissive="#22C55E" emissiveIntensity={0.35} /></mesh>
-          <mesh position={[0.14, 0.66, 0]}><sphereGeometry args={[0.11, 10, 10]} /><meshBasicMaterial color="#FFF3B0" /></mesh>
-        </group>
-
-        {/* Slammed Red Folder */}
-        <mesh position={[0.05, 1.29 + (1 - slam) * 1.45, 1.2]} rotation={[0, -0.18, (1 - slam) * 0.25]}>
-          <boxGeometry args={[1.25, 0.06, 0.88]} />
-          <meshStandardMaterial map={folderTex} />
-        </mesh>
-
-        {/* Golden Badge Flash Burst */}
-        {t > 1.45 && t < 1.95 && (
-          <mesh position={[0.72, 1.88, 0.1]} scale={1 + (t - 1.45) * 3.5}>
-            <ringGeometry args={[0.14, 0.24, 16]} />
-            <meshBasicMaterial color="#FFE066" transparent opacity={1 - (t - 1.45) / 0.5} side={THREE.DoubleSide} />
-          </mesh>
-        )}
-      </ThreeCanvas>
-
-      {/* Bold Word-Synced Caption */}
-      <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 220, pointerEvents: 'none' }}>
-        <div style={{
-          fontFamily: 'Inter, Open Sans, sans-serif',
-          fontSize: 64,
-          fontWeight: 900,
-          color: '#FFFFFF',
-          textShadow: '0 6px 0 #000, -4px -4px 0 #000, 4px -4px 0 #000, -4px 4px 0 #000, 4px 4px 0 #000',
-          letterSpacing: 1,
-          textAlign: 'center',
-          padding: '0 36px',
-        }}>
-          <span style={{ color: wordIdx >= WORDS.length - 1 || WORDS[wordIdx] === 'Indian' || WORDS[wordIdx] === 'spy' ? '#FACC15' : '#FFFFFF' }}>
-            {WORDS[wordIdx]}
-          </span>
-        </div>
-      </AbsoluteFill>
+    <AbsoluteFill style={{ backgroundColor: '#1E251B' }}>
+      <Canvas shadows dpr={1} gl={{ preserveDrawingBuffer: true, antialias: true }} camera={{ fov: 36, near: 0.1, far: 60 }}>
+        <color attach="background" args={['#242E22']} />
+        <fog attach="fog" args={['#2A3427', 7, 22]} />
+        <ambientLight intensity={0.48} color="#DCE4D2" />
+        <directionalLight position={[2.5, 4.5, 3.8]} intensity={1.15} color="#FFF3DC" castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+        <pointLight position={[-1.0, 1.45, 0.72]} intensity={2.6 * lampPower} distance={6} color="#FFD27D" />
+        <SceneRig camPos={camPos} lookAt={lookAt} roll={roll} lampPower={lampPower} />
+        <OfficeWorld t={t} />
+        <EngineActor id="soldier_l" spec={makeSoldier(0)} base={[-2.25, 0, -1.95]} cam={camPos} frameKey={`sl_${Math.floor(frame / 2)}`} dim={0.78} />
+        <EngineActor id="soldier_r" spec={makeSoldier(Math.PI)} base={[2.45, 0, -1.95]} cam={camPos} frameKey={`sr_${Math.floor(frame / 2)}`} dim={0.78} />
+        <EngineActor id="senior_officer" spec={officerSpec} base={[-0.68, 0, 0.08]} cam={camPos} frameKey={`off_${frame}`} />
+        <EngineActor id="ravindra_major" spec={ravindraSpec} base={[0.68, 0, 0.14]} cam={camPos} frameKey={`rav_${frame}`} />
+      </Canvas>
+      <div style={{ position: 'absolute', left: 36, right: 36, bottom: 118, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px 10px', pointerEvents: 'none' }}>
+        {VO_WORDS.map((item, idx) => {
+          const isNow = idx === activeIdx;
+          const past = t >= item.s;
+          if (!past && idx > activeIdx + 3) return null;
+          return (
+            <span key={idx} style={{
+              fontFamily: `"${SIGN_FONT}", sans-serif`, fontWeight: 900,
+              fontSize: isNow ? 48 : 42, lineHeight: 1.08,
+              color: isNow ? '#FFD54F' : past ? '#FFFFFF' : 'rgba(255,255,255,0.42)',
+              WebkitTextStroke: '3px #1A1714', paintOrder: 'stroke fill',
+              textShadow: '0 4px 12px rgba(0,0,0,0.65)',
+              transform: isNow ? 'scale(1.08)' : 'scale(1)', display: 'inline-block',
+            }}>{item.w}</span>
+          );
+        })}
+      </div>
     </AbsoluteFill>
   );
 };
+
+export const MajorShotRoot: React.FC = () => (
+  <Composition id="MajorShot" component={MajorShot} durationInFrames={TOTAL_FRAMES} fps={FPS} width={1080} height={1920} />
+);
