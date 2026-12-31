@@ -412,14 +412,14 @@ export const MajorShot: React.FC = () => {
         <color attach="background" args={['#242E22']} />
         <fog attach="fog" args={['#2A3427', 7, 22]} />
         <ambientLight intensity={0.48} color="#DCE4D2" />
-        <directionalLight position={[2.5, 4.5, 3.8]} intensity={1.15} color="#FFF3DC" castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+        <directionalLight position={[2.5, 4.5, 3.8]} intensity={1.15} color="#FFF3DC" castShadow shadow-mapSize-width={512} shadow-mapSize-height={512} />
         <pointLight position={[-1.0, 1.45, 0.72]} intensity={2.6 * lampPower} distance={6} color="#FFD27D" />
         <SceneRig camPos={camPos} lookAt={lookAt} roll={roll} lampPower={lampPower} />
         <OfficeWorld t={t} />
-        <EngineActor id="soldier_l" spec={makeSoldier(0)} base={[-2.25, 0, -1.95]} cam={camPos} frameKey={`sl_${Math.floor(frame / 2)}`} dim={0.78} />
-        <EngineActor id="soldier_r" spec={makeSoldier(Math.PI)} base={[2.45, 0, -1.95]} cam={camPos} frameKey={`sr_${Math.floor(frame / 2)}`} dim={0.78} />
-        <EngineActor id="senior_officer" spec={officerSpec} base={[-0.68, 0, 0.08]} cam={camPos} frameKey={`off_${frame}`} />
-        <EngineActor id="ravindra_major" spec={ravindraSpec} base={[0.68, 0, 0.14]} cam={camPos} frameKey={`rav_${frame}`} />
+        <EngineActor id="soldier_l" spec={makeSoldier(0)} base={[-2.25, 0, -1.95]} cam={camPos} frameKey={`sl_${Math.floor(frame / 4)}`} dim={0.78} />
+        <EngineActor id="soldier_r" spec={makeSoldier(Math.PI)} base={[2.45, 0, -1.95]} cam={camPos} frameKey={`sr_${Math.floor(frame / 4)}`} dim={0.78} />
+        <EngineActor id="senior_officer" spec={officerSpec} base={[-0.68, 0, 0.08]} cam={camPos} frameKey={`off_${Math.floor(frame / 2)}`} />
+        <EngineActor id="ravindra_major" spec={ravindraSpec} base={[0.68, 0, 0.14]} cam={camPos} frameKey={`rav_${Math.floor(frame / 2)}`} />
       </Canvas>
       <div style={{ position: 'absolute', left: 36, right: 36, bottom: 118, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px 10px', pointerEvents: 'none' }}>
         {VO_WORDS.map((item, idx) => {
