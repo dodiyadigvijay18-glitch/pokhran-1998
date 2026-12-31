@@ -35,7 +35,7 @@ const FPS = 30;
 const TOTAL_FRAMES = 135;
 const CHAR_W = CW / PX;
 const CHAR_H = CH / PX;
-const CHAR_YOFF = (160 + FEET - CH / 2) / PX;
+const CHAR_YOFF = 0.0;
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const easeOut = Easing.out(Easing.cubic);
@@ -225,7 +225,7 @@ const OfficeWorld: React.FC<{ t: number }> = ({ t }) => {
         <planeGeometry args={[1.95, 0.48]} />
         <meshStandardMaterial map={rankPlaque} roughness={0.7} />
       </mesh>
-      {[-2.35, 2.55].map((dx, i) => (
+      {[-1.25, 1.25].map((dx, i) => (
         <group key={i} position={[dx, 0, -1.65]}>
           <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.55, 0.08, 0.75]} />
@@ -266,7 +266,7 @@ const OfficeWorld: React.FC<{ t: number }> = ({ t }) => {
           <boxGeometry args={[0.56, 0.78, 0.92]} />
           <meshStandardMaterial color="#4B2F1D" roughness={0.76} />
         </mesh>
-        <group position={[-1.08, 0.89, -0.14]}>
+        <group position={[-0.86, 0.89, -0.14]}>
           <mesh position={[0, 0.04, 0]} castShadow>
             <cylinderGeometry args={[0.16, 0.19, 0.08, 20]} />
             <meshStandardMaterial map={steel} color="#C9A24E" metalness={0.75} roughness={0.32} />
@@ -287,7 +287,7 @@ const OfficeWorld: React.FC<{ t: number }> = ({ t }) => {
             <spriteMaterial map={lampGlow} color="#FFD97D" transparent opacity={0.72} depthWrite={false} />
           </sprite>
         </group>
-        <group position={[-0.28, folderY - 0.02, 0.06]} rotation={[folderRotX, 0.08, folderRotZ]}>
+        <group position={[-0.12, folderY - 0.02, 0.06]} rotation={[folderRotX, 0.08, folderRotZ]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.68, 0.055, 0.46]} />
             <meshStandardMaterial color="#A01E1E" roughness={0.65} />
@@ -303,7 +303,7 @@ const OfficeWorld: React.FC<{ t: number }> = ({ t }) => {
         </group>
       </group>
       {starScale > 0.01 && (
-        <sprite position={[0.62, 1.38, 0.46]} scale={[starScale, starScale, 1]}>
+        <sprite position={[0.48, 1.26, 0.46]} scale={[starScale, starScale, 1]}>
           <spriteMaterial map={badgeStar} color="#FFE066" transparent opacity={0.98} depthWrite={false} />
         </sprite>
       )}
@@ -324,25 +324,25 @@ export const MajorShot: React.FC = () => {
   const shakeX = Math.sin(t * 70) * 0.075 * shakeEnv;
   const shakeY = Math.cos(t * 58) * 0.055 * shakeEnv;
 
-  let camX = interpolate(whipT, [0, 1], [-4.2, 0.02], clamp);
-  let camY = interpolate(whipT, [0, 1], [1.75, 1.56], clamp);
-  let camZ = interpolate(whipT, [0, 1], [4.25, 3.95], clamp);
-  let lookX = interpolate(whipT, [0, 1], [-2.1, 0.08], clamp);
-  let lookY = interpolate(whipT, [0, 1], [1.45, 1.44], clamp);
-  const roll = interpolate(whipT, [0, 0.5, 1], [-0.08, -0.03, 0], clamp);
+  let camX = interpolate(whipT, [0, 1], [-3.8, 0.0], clamp);
+  let camY = interpolate(whipT, [0, 1], [1.65, 1.58], clamp);
+  let camZ = interpolate(whipT, [0, 1], [6.4, 6.2], clamp);
+  let lookX = interpolate(whipT, [0, 1], [-1.9, 0.0], clamp);
+  let lookY = interpolate(whipT, [0, 1], [1.40, 1.38], clamp);
+  const roll = interpolate(whipT, [0, 0.5, 1], [-0.07, -0.025, 0], clamp);
 
   if (pushBadge > 0) {
-    camX = interpolate(pushBadge, [0, 1], [0.02, 0.25], clamp);
-    camZ = interpolate(pushBadge, [0, 1], [3.95, 3.15], clamp);
-    lookX = interpolate(pushBadge, [0, 1], [0.08, 0.28], clamp);
-    lookY = interpolate(pushBadge, [0, 1], [1.44, 1.48], clamp);
+    camX = interpolate(pushBadge, [0, 1], [0.0, 0.16], clamp);
+    camZ = interpolate(pushBadge, [0, 1], [6.2, 4.7], clamp);
+    lookX = interpolate(pushBadge, [0, 1], [0.0, 0.20], clamp);
+    lookY = interpolate(pushBadge, [0, 1], [1.38, 1.44], clamp);
   }
   if (closeFace > 0) {
-    camX = interpolate(closeFace, [0, 1], [0.25, 0.64], clamp);
-    camY = interpolate(closeFace, [0, 1], [1.56, 1.82], clamp);
-    camZ = interpolate(closeFace, [0, 1], [3.15, 2.38], clamp);
-    lookX = interpolate(closeFace, [0, 1], [0.28, 0.68], clamp);
-    lookY = interpolate(closeFace, [0, 1], [1.48, 1.78], clamp);
+    camX = interpolate(closeFace, [0, 1], [0.16, 0.50], clamp);
+    camY = interpolate(closeFace, [0, 1], [1.58, 1.66], clamp);
+    camZ = interpolate(closeFace, [0, 1], [4.7, 3.25], clamp);
+    lookX = interpolate(closeFace, [0, 1], [0.20, 0.50], clamp);
+    lookY = interpolate(closeFace, [0, 1], [1.44, 1.58], clamp);
   }
 
   const camPos: [number, number, number] = [camX + shakeX, camY + shakeY, camZ];
@@ -416,16 +416,16 @@ export const MajorShot: React.FC = () => {
         <pointLight position={[-1.0, 1.45, 0.72]} intensity={2.6 * lampPower} distance={6} color="#FFD27D" />
         <SceneRig camPos={camPos} lookAt={lookAt} roll={roll} lampPower={lampPower} />
         <OfficeWorld t={t} />
-        <EngineActor id="soldier_l" spec={makeSoldier(0)} base={[-2.25, 0, -1.95]} cam={camPos} frameKey={`sl_${Math.floor(frame / 4)}`} dim={0.78} />
-        <EngineActor id="soldier_r" spec={makeSoldier(Math.PI)} base={[2.45, 0, -1.95]} cam={camPos} frameKey={`sr_${Math.floor(frame / 4)}`} dim={0.78} />
-        <EngineActor id="senior_officer" spec={officerSpec} base={[-0.68, 0, 0.08]} cam={camPos} frameKey={`off_${Math.floor(frame / 2)}`} />
-        <EngineActor id="ravindra_major" spec={ravindraSpec} base={[0.68, 0, 0.14]} cam={camPos} frameKey={`rav_${Math.floor(frame / 2)}`} />
+        <EngineActor id="soldier_l" spec={makeSoldier(0)} base={[-1.18, 0, -1.95]} cam={camPos} frameKey={`sl_${Math.floor(frame / 4)}`} dim={0.78} />
+        <EngineActor id="soldier_r" spec={makeSoldier(Math.PI)} base={[1.18, 0, -1.95]} cam={camPos} frameKey={`sr_${Math.floor(frame / 4)}`} dim={0.78} />
+        <EngineActor id="senior_officer" spec={officerSpec} base={[-0.50, 0, 0.08]} cam={camPos} frameKey={`off_${Math.floor(frame / 2)}`} />
+        <EngineActor id="ravindra_major" spec={ravindraSpec} base={[0.50, 0, 0.14]} cam={camPos} frameKey={`rav_${Math.floor(frame / 2)}`} />
       </Canvas>
       <div style={{ position: 'absolute', left: 36, right: 36, bottom: 118, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px 10px', pointerEvents: 'none' }}>
         {VO_WORDS.map((item, idx) => {
           const isNow = idx === activeIdx;
           const past = t >= item.s;
-          if (!past && idx > activeIdx + 3) return null;
+          if (activeIdx >= 0 && (idx < activeIdx - 1 || idx > activeIdx + 2)) return null;
           return (
             <span key={idx} style={{
               fontFamily: `"${SIGN_FONT}", sans-serif`, fontWeight: 900,
